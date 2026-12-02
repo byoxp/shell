@@ -40,7 +40,7 @@ make test
 1. GitHub のリポジトリ画面で **Fork** を選び、自分のアカウントにコピーします。
 2. Fork の **Actions** タブを開き、有効化の案内が出たら承認します。無効の場合は **Settings → Actions → General** の設定も確認します。
 3. Fork の **Code** ボタンから URL をコピーし、手元で `git clone <コピーしたURL>` を実行します。作成されたディレクトリに移動し、上記の手順で学習します。
-4. 変更をコミットして Fork に Push すると **Grade Shell** が実行されます。実行画面の **Summary** にステージごとの結果が表示され、生成できた JSON は **Artifacts** の `byosh-result` から取得できます。既定ブランチにワークフローがある場合、**Actions → Grade Shell → Run workflow** から手動実行もできます。[GitHub の手動実行ガイド](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+4. 変更をコミットして Fork に Push すると **Grade Shell** が実行されます。実行画面の **Summary** にステージごとの結果が表示され、生成できた JSON は **Artifacts** の `result` から取得できます。既定ブランチにワークフローがある場合、**Actions → Grade Shell → Run workflow** から手動実行もできます。[GitHub の手動実行ガイド](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 ## 困ったとき
 
