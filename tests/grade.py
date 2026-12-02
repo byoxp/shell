@@ -1,6 +1,7 @@
 """Build byosh, grade its published behavior, and write result.json."""
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ BUILD_TIMEOUT = 30
 TEST_TIMEOUT = 2
 OUTPUT_LIMIT = 64 * 1024
 CWD = "{cwd}"
+GRADER_VERSION = "2.0"
 
 
 @dataclass(frozen=True)
@@ -170,6 +172,8 @@ def check_case(case):
         )
         reasons = []
         expected = case.stdout.replace(CWD, str(cwd)).encode()
+        expected_desc = f"exit={case.code}, stdout={preview(expected)}"
+        actual_desc = f"exit={code}, stdout={preview(stdout)}"
         if code != case.code:
             reasons.append(f"終了コードは {case.code} を期待、実際は {code}")
         if stdout != expected:
@@ -183,18 +187,23 @@ def check_case(case):
         for name, content in case.files.items():
             path = cwd / name
             if content is None:
+                expected_desc += f", file {name}=absent"
+                actual_desc += f", file {name}={'present' if path.exists() or path.is_symlink() else 'absent'}"
                 if path.exists() or path.is_symlink():
                     reasons.append(f"{name} が作成された")
                 continue
+            expected_file = content.replace(CWD, str(cwd)).encode()
+            expected_desc += f", file {name}={preview(expected_file)}"
             if not path.is_file() or path.is_symlink():
+                actual_desc += f", file {name}=missing"
                 reasons.append(f"通常ファイル {name} が見つからない")
                 continue
             with path.open("rb") as file:
                 actual = file.read(OUTPUT_LIMIT + 1)
-            expected = content.replace(CWD, str(cwd)).encode()
-            if actual != expected:
-                reasons.append(f"{name} は {preview(expected)} を期待、実際は {preview(actual)}")
-        return " / ".join(reasons) or None
+            actual_desc += f", file {name}={preview(actual)}"
+            if actual != expected_file:
+                reasons.append(f"{name} は {preview(expected_file)} を期待、実際は {preview(actual)}")
+        return " / ".join(reasons) or None, expected_desc, actual_desc
 
 
 def elapsed(start):
@@ -224,6 +233,32 @@ def build():
             "duration_seconds": elapsed(start)}
 
 
+def run_info():
+    env = os.environ
+    if env.get("GITHUB_ACTIONS") == "true":
+        environment = "github-actions"
+    elif env.get("CI") == "true":
+        environment = "other-ci"
+    else:
+        environment = "local"
+    commit = env.get("GITHUB_SHA")
+    if not commit:
+        try:
+            code, stdout, _ = run(
+                ["git", "rev-parse", "HEAD"], ROOT, execution_env(ROOT), b"", 5,
+            )
+            if code == 0:
+                commit = stdout.decode("utf-8", errors="replace").strip() or None
+        except OSError:
+            commit = None
+    return {
+        "environment": environment,
+        "commit": commit,
+        "graded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "grader_version": GRADER_VERSION,
+    }
+
+
 def grade():
     start = time.monotonic()
     build_result = build()
@@ -235,12 +270,13 @@ def grade():
         for case in cases:
             test_start = time.monotonic()
             reason = build_result["reason"]
+            expected = actual = None
             if reason:
                 status = "build_error"
                 duration = 0
             else:
                 try:
-                    reason = check_case(case)
+                    reason, expected, actual = check_case(case)
                 except subprocess.TimeoutExpired:
                     reason = f"{TEST_TIMEOUT} 秒でタイムアウト（プロセスグループを終了）"
                 except OSError as error:
@@ -248,6 +284,7 @@ def grade():
                 status = "fail" if reason else "pass"
                 duration = elapsed(test_start)
             tests.append({"name": case.name, "status": status, "reason": reason,
+                          "expected": expected, "actual": actual,
                           "duration_seconds": duration})
             print(f"  [{status}] {case.name}" + (f" — {reason}" if reason else ""))
         passed = sum(test["status"] == "pass" for test in tests)
@@ -264,8 +301,9 @@ def grade():
         "pass" if passed == total else "fail"
     )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "project": "build-your-own-shell",
+        "run": run_info(),
         "build": build_result,
         "summary": {"status": status, "passed": passed, "total": total},
         "stages": stages,
