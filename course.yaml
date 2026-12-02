@@ -1,0 +1,29 @@
+id: shell
+project: build-your-own-shell
+title: Build Your Own Shell
+description: C11 と POSIX API を使い、コマンドを実行する小さなシェルを作る教材。引数、組み込みコマンド、リダイレクト、パイプまでを順番に実装する
+repo: byoxp/shell
+language: C
+topics: [systems, process, parsing]
+difficulty: beginner
+prerequisites: C の基本（変数・条件分岐・ループ・関数・配列・ポインタ）、Linux の基本的なコマンド操作
+stages:
+  - id: "1"
+    title: Command Execution
+    doc: docs/01-execution.md
+  - id: "2"
+    title: Argument Parsing
+    doc: docs/02-arguments.md
+  - id: "3"
+    title: Built-in Commands
+    doc: docs/03-builtins.md
+  - id: "4"
+    title: Redirection
+    doc: docs/04-redirection.md
+  - id: "5"
+    title: Pipeline
+    doc: docs/05-pipelines.md
+grader:
+  command: make test
+  result_file: result.json
+  result_schema: 2
